@@ -33,7 +33,6 @@ if mongodb_username and mongodb_password:
 else:
     url = f"mongodb://{mongodb_service}"
 
-
 print(f"connecting to url: {url}")
 
 try:
@@ -45,9 +44,61 @@ db = client.songs
 db.songs.drop()
 db.songs.insert_many(songs_list)
 
-def parse_json(data):
-    return json.loads(json_util.dumps(data))
 
 ######################################################################
 # INSERT CODE HERE
 ######################################################################
+
+@app.route("/count", methods=["GET"])
+def count():
+    """return song count"""
+    song_count = db.songs.count_documents({})
+    return {"count": song_count}, 200
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    return {"status": "OK"}, 200
+
+
+@app.route("/song", methods=["GET"])
+def get_songs():
+    """return all songs"""
+    songs = list(db.songs.find())
+    return json_util.dumps({"songs": songs}), 200
+
+
+@app.route("/song/<int:song_id>", methods=["GET"])
+def get_song_by_id(song_id):
+    """return song by id"""
+    song = db.songs.find_one({"id": song_id})
+    if song:
+        return json_util.dumps({"song": song}), 200
+    else:
+        return {"error": "song with id not found"}, 404
+
+
+@app.route("/song", methods=["POST"])
+def create_song():
+    """create a song"""
+
+    song_in = request.json
+
+    song = db.songs.find_one({"id": song_in["id"]})
+    if song:
+        return {
+            "Message": f"song with id {song_in['id']} already present"
+        }, 302
+
+    insert_result = db.songs.insert_one(song_in)
+
+    return json_util.dumps({"inserted id": insert_result.inserted_id}), 201
+
+
+@app.route("/song/<int:id>", methods=["DELETE"])
+def delete_song(song_id):
+    result = db.songs.delete_one({"id": song_id})
+    if result.deleted_count == 0:
+        return {"message": "song not found"}, 404
+    else:
+        return "", 204
